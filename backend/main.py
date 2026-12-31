@@ -70,7 +70,7 @@ def process_video(self, input_path, output_path):
         raise RuntimeError("Invalid video dimensions.")
 
     # Try available codecs
-    codecs = ['avc1', 'mp4v']
+    codecs = ['mp4v']
     out = None
 
     for codec in codecs:

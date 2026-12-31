@@ -51,17 +51,53 @@ class WeaponDetectorWorker:
 
         return detections
 
-    def process_video(self, input_path, output_path):
-        cap = cv2.VideoCapture(input_path)
+    
+def process_video(self, input_path, output_path):
+    cap = cv2.VideoCapture(input_path)
 
-        fourcc = cv2.VideoWriter_fourcc(*'avc1')  # H.264 for web browsers
-        fps = int(cap.get(cv2.CAP_PROP_FPS))
-        width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
-        height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+    if not cap.isOpened():
+        raise RuntimeError("Could not open uploaded video.")
 
-        out = cv2.VideoWriter(output_path, fourcc, fps, (width, height))
+    fps = cap.get(cv2.CAP_PROP_FPS)
+    width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
+    height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
 
-        while cap.isOpened():
+    if fps <= 0:
+        fps = 25.0
+
+    if width <= 0 or height <= 0:
+        cap.release()
+        raise RuntimeError("Invalid video dimensions.")
+
+    # Try available codecs
+    codecs = ['avc1', 'mp4v']
+    out = None
+
+    for codec in codecs:
+        fourcc = cv2.VideoWriter_fourcc(*codec)
+        writer = cv2.VideoWriter(
+            output_path,
+            fourcc,
+            fps,
+            (width, height)
+        )
+
+        if writer.isOpened():
+            out = writer
+            print(f"VideoWriter initialized using {codec}")
+            break
+
+        writer.release()
+        print(f"Codec {codec} unavailable.")
+
+    if out is None:
+        cap.release()
+        raise RuntimeError("Could not initialize video writer.")
+
+    frame_count = 0
+
+    try:
+        while True:
             success, frame = cap.read()
 
             if not success:
@@ -76,11 +112,20 @@ class WeaponDetectorWorker:
 
             annotated_frame = results[0].plot()
             out.write(annotated_frame)
+            frame_count += 1
 
+    finally:
         cap.release()
         out.release()
 
-        return True
+    if frame_count == 0 or not os.path.exists(output_path):
+        raise RuntimeError("Video processing failed: no output generated.")
+
+    print(f"Successfully processed {frame_count} frames.")
+    print(f"Output video saved: {output_path}")
+
+    return True
+
 
 
 # FASTAPI LIFECYCLE
